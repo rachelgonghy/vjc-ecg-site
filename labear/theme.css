@@ -38,16 +38,17 @@ h1[style*="Source Serif"],h1[style*="var(--font-serif-display)"]{line-height:1.0
   [style*="display: grid"]>[style*="box-shadow"]:hover,[style*="display: grid"]>[style*="var(--shadow-sm)"]:hover,
   a[style*="var(--radius-lg)"][style*="var(--shadow-sm)"]:hover{translate:0 -3px;rotate:0deg;box-shadow:6px 7px 0 var(--lb-m)!important}}
 
-/* Icon tiles and picture panels: VJC colours in turn (gold, maroon, black) */
+/* Icon tiles and picture panels: VJC colours in turn (gold, maroon, black).
+   On maroon and black, any text inside (such as the type tags on the opportunity cards) turns cream so it stays readable. */
 [style*="background:#F4ECDA"],[style*="background: rgb(244, 236, 218)"]{border:2px solid var(--lb-ink)!important;border-radius:14px!important;box-shadow:2px 2px 0 var(--lb-ink)!important;background:var(--lb-g)!important;transition:rotate .2s ease-out}
 [style*="background: rgb(244, 236, 218)"] svg{color:var(--lb-m)!important}
 /* side menus and other cream panels: light gold */
 [style*="background: var(--cream-100)"]{background:var(--lb-g-soft)!important}
 [style*="display: grid"]>:nth-child(3n+1) [style*="background: rgb(244, 236, 218)"],[style*="display: grid"]>:nth-child(3n+1) [style*="background: var(--cream-100)"]{background:var(--lb-g)!important}
 [style*="display: grid"]>:nth-child(3n+1) [style*="background: rgb(244, 236, 218)"] svg,[style*="display: grid"]>:nth-child(3n+1) [style*="background: var(--cream-100)"] svg{color:var(--lb-m)!important}
-[style*="display: grid"]>:nth-child(3n+2) [style*="background: rgb(244, 236, 218)"],[style*="display: grid"]>:nth-child(3n+2) [style*="background: var(--cream-100)"]{background:var(--lb-m)!important}
+[style*="display: grid"]>:nth-child(3n+2) [style*="background: rgb(244, 236, 218)"],[style*="display: grid"]>:nth-child(3n+2) [style*="background: var(--cream-100)"]{background:var(--lb-m)!important;color:#FFF8EE!important}
 [style*="display: grid"]>:nth-child(3n+2) [style*="background: rgb(244, 236, 218)"] svg,[style*="display: grid"]>:nth-child(3n+2) [style*="background: var(--cream-100)"] svg{color:var(--lb-g)!important}
-[style*="display: grid"]>:nth-child(3n) [style*="background: rgb(244, 236, 218)"],[style*="display: grid"]>:nth-child(3n) [style*="background: var(--cream-100)"]{background:var(--lb-ink)!important}
+[style*="display: grid"]>:nth-child(3n) [style*="background: rgb(244, 236, 218)"],[style*="display: grid"]>:nth-child(3n) [style*="background: var(--cream-100)"]{background:var(--lb-ink)!important;color:#FFF8EE!important}
 [style*="display: grid"]>:nth-child(3n) [style*="background: rgb(244, 236, 218)"] svg,[style*="display: grid"]>:nth-child(3n) [style*="background: var(--cream-100)"] svg{color:var(--lb-g)!important}
 @media (hover:hover){[style*="display: grid"]>:hover [style*="background: rgb(244, 236, 218)"]{rotate:-6deg}}
 [style*="background:#FBEACB"],[style*="background: rgb(251, 234, 203)"]{border:2px dashed var(--lb-ink)!important;background:var(--lb-g-soft)!important}
