@@ -29,8 +29,8 @@ const GES_DATA_URLS = ['https://rachelgonghy.github.io/vjc-ecg-site/ges/ges.json
 const GES_PAGE = '__PAGE__';
 const GES_SOURCE = 'https://data.gov.sg/datasets/d_3c55210de27fcccda2ed0c63fdd2b352/view';
 const GES_LOCAL = 'https://sites.google.com/vjc.edu.sg/ecgvjc/university-applications/local-universities';
-const GES_TOPIC = /(salar|\bpay\b|\bpaid\b|earn|income|wage|employ|\bjobs?\b|prospect|\bges\b|graduate employment|starting)/i;
-const GES_STOP = new Set('how much what which who does did do the and for of in at is are a an to graduates graduate grads grad earn earns earning salary salaries pay paid employment employed employability job jobs rate rates starting start average median mean after degree degrees course courses university universities uni unis with from that this they get got best highest lowest top more most than year years survey ges prospects prospect income wage wages can will would about any me my i you your is it be compare vs versus between local singapore fresh like want good idea ideas interested interest study studying studies options option recommend suggest should could field fields subject subjects'.split(' '));
+const GES_TOPIC = /(salar|\bpays?\b|\bpaying\b|\bpaid\b|earn|income|wage|employ|\bjobs?\b|prospect|\bges\b|graduate employment|starting)/i;
+const GES_STOP = new Set('how much what which who does did do the and for of in at is are a an to graduates graduate grads grad earn earns earning salary salaries pay paid employment employed employability job jobs rate rates starting start average median mean after degree degrees course courses university universities uni unis with from that this they get got best highest lowest top more most than year years survey ges prospects prospect income wage wages can will would about any me my i you your is it be compare vs versus between local singapore fresh like want good idea ideas interested interest study studying studies options option recommend suggest should could field fields subject subjects have has had give show list tell know there their them these those were was been being much many which what when where who whom why does how get gets'.split(' '));
 const GES_UNIS = ['nus', 'ntu', 'smu', 'sit', 'sutd', 'suss'];
 let _gesPromise = null;
 async function fetchGES() {
@@ -86,8 +86,81 @@ async function gesBlock(question) {
   return out;
 }
 
+// Survey questions with a clear answer (figures for named degrees, rankings, trends) are answered here,
+// straight from the data, without the AI: instant, exact and free. Open questions ("any ideas?") still go to the AI.
+const GES_OPEN = /\b(ideas?|should i|recommend|suggest|what can i|which course|interested|i like|i love|i enjoy|passion|options?|advice|help me choose)\b/i;
+const GES_RANK = /\b(highest|top|best|most|lowest|least|worst)\b/i;
+const GES_TREND = /\b(trend|changed?|changes|over the years|past years|history|increas\w*|decreas\w*|grow\w*|fall\w*|risen|rise)\b/i;
+async function gesDirect(question) {
+  const q = String(question || '').toLowerCase();
+  if (!GES_TOPIC.test(q) || GES_OPEN.test(q)) return null;
+  const d = await loadGES();
+  if (!d || !Array.isArray(d.rows)) return null;
+  const rows = d.rows.map(r => ({ year: r[0], uni: r[1], school: d.schools[r[2]] || '', degree: r[3], emp: r[5], ft: r[6], pay: r[9], p25: r[10], p75: r[11] }));
+  const years = [...new Set(rows.map(r => r.year))].sort((a, b) => b - a);
+  const asked = (q.match(/\b20\d\d\b/g) || []).map(Number).filter(y => years.includes(y));
+  const year = asked.length ? asked[0] : years[0];
+  const unis = GES_UNIS.filter(u => new RegExp('\\b' + u + '\\b').test(q)).map(u => u.toUpperCase());
+  const words = q.split(/[^a-z0-9]+/).filter(w => w.length > 2 && !GES_STOP.has(w) && !GES_UNIS.includes(w) && !/^20\d\d$/.test(w))
+    .filter(w => !/^(highest|lowest|top|best|most|least|worst|trend|changed?|changes|history|over|past|increas\w*|decreas\w*|grow\w*|fall\w*|risen|rise|high|low|pays?|paying|much|rates?|employment|employed)$/.test(w));
+  const fullWords = words.slice();
+  words.forEach((w, i) => { words[i] = w.length > 6 ? w.slice(0, 6) : w.length > 4 ? w.slice(0, w.length - 1) : w; });
+  const key = r => r.uni + '|' + r.degree.toLowerCase();
+  const hits = new Map();
+  if (words.length) for (const r of rows) {
+    if (unis.length && !unis.includes(r.uni)) continue;
+    const deg = r.degree.toLowerCase(), sch = r.school.toLowerCase(), degWords = deg.split(/[^a-z]+/);
+    const score = words.reduce((n, w, i) => n + (deg.includes(w) ? 3 + (degWords.includes(fullWords[i]) ? 1 : 0) : sch.includes(w) ? 1 : 0), 0);
+    if (score) hits.set(key(r), Math.max(score, hits.get(key(r)) || 0));
+  }
+  const best = Math.max(0, ...hits.values());
+  const top = [...hits.entries()].filter(e => e[1] === best && e[1] >= 3).map(e => e[0]);
+  if (words.length && !top.length) return null;            // asked about something the survey does not list: let the AI explain
+  const money = x => '$' + x.toLocaleString('en-SG');
+  const name = r => r.uni + ' ' + r.degree;
+  const fig = r => r.pay == null
+    ? (r.emp == null ? 'no figures published (too few graduates answered)' : r.emp + '% employed, ' + (r.ft == null ? '' : r.ft + '% in full-time permanent jobs; ') + 'no pay figures published (too few graduates in full-time jobs answered)')
+    : 'median gross pay ' + money(r.pay) + ' a month' + (r.p25 != null && r.p75 != null ? ' (middle half: ' + money(r.p25) + ' to ' + money(r.p75) + ')' : '') + ', ' + r.emp + '% employed, ' + r.ft + '% in full-time permanent jobs';
+  const short = r => {
+    const inner = r.degree.match(/\(([^)]+)\)/);
+    let n = inner && !/^hons$/i.test(inner[1]) ? inner[1] : r.degree.replace(/^Bachelor of \w+( with Honours)?( in)? ?/i, '').replace(/ and Bachelor of .*$/i, '');
+    if (/^Bachelor of Medicine/i.test(r.degree)) n = 'Medicine';
+    n = n.replace(/\s*-\s*Cum Laude.*$/i, '').trim() || r.degree;
+    return r.uni + ' ' + (n === r.degree ? n : n.replace(/^(Science|Arts|Engineering)$/i, r.degree));
+  };
+  const link = '\n\n[Graduate Employment Survey on Local Universities](' + GES_PAGE + ')';
+  let text, sugs;
+  if (GES_TREND.test(q) && top.length) {
+    const picks = top.slice(0, 3);
+    text = 'From the MOE Graduate Employment Survey, median gross monthly pay and employment rate by year:\n' + picks.map(k => {
+      const h = rows.filter(r => key(r) === k && r.pay != null).sort((a, b) => a.year - b.year);
+      if (!h.length) return '';
+      return '\n' + name(h[0]) + ':\n' + h.map(r => r.year + ': ' + money(r.pay) + ', ' + r.emp + '% employed').join('\n');
+    }).join('\n') + '\n\nIf a degree was renamed, earlier years may be listed under its old name.';
+    const r0 = rows.find(r => key(r) === picks[0]);
+    sugs = ['What do ' + short(r0) + ' graduates earn now?', 'Which ' + r0.uni + ' degrees pay the most?', 'Which degrees have the highest employment rate?'];
+  } else if (GES_RANK.test(q)) {
+    const byEmp = /employ|jobs?\b/.test(q) && !/pay|paid|salar|earn|income|wage/.test(q);
+    const low = /\b(lowest|least|worst)\b/.test(q);
+    let pool = rows.filter(r => r.year === year && (!unis.length || unis.includes(r.uni)) && (!top.length || top.includes(key(r))) && r[byEmp ? 'emp' : 'pay'] != null);
+    pool.sort((a, b) => (low ? 1 : -1) * ((byEmp ? a.emp - b.emp : a.pay - b.pay) || (byEmp ? a.pay - b.pay : a.emp - b.emp)));
+    pool = pool.slice(0, 5);
+    if (!pool.length) return null;
+    text = (low ? 'Lowest' : 'Highest') + ' ' + (byEmp ? 'employment rates' : 'median starting pay') + (unis.length ? ' at ' + unis.join(' and ') : '') + ' in the MOE Graduate Employment Survey ' + year + ':\n' +
+      pool.map((r, i) => (i + 1) + '. ' + name(r) + ': ' + fig(r)).join('\n');
+    sugs = ['How has ' + short(pool[0]) + ' pay changed over the years?', (unis.length ? 'Which ' + unis[0] + ' degrees have the highest employment rate?' : 'Which NUS degrees pay the most?'), (/lowest|least|worst/.test(q) ? 'Which degrees have the highest starting pay?' : 'Which degrees have the lowest starting pay?')];
+  } else if (top.length) {
+    const now = rows.filter(r => r.year === year && top.includes(key(r)));
+    if (!now.length) return null;
+    text = 'From the MOE Graduate Employment Survey ' + year + ' (fresh graduates, about six months after their final exams):\n' + now.slice(0, 8).map(r => name(r) + ': ' + fig(r) + '.').join('\n');
+    sugs = ['How has ' + short(now[0]) + ' pay changed over the years?', 'Which ' + now[0].uni + ' degrees pay the most?', 'How do I book a session with Ms Rachel?'];
+  } else return null;
+  return text + link + '\nSUGGESTIONS: ' + sugs.join(' | ');
+}
+
 const CHAT_ENDPOINT"""
 sub('\nconst CHAT_ENDPOINT', JS.replace('__PAGE__', PAGE))
+sub("  async ask(history) {\n", "  async ask(history) {\n    try { const direct = await gesDirect((history.filter(m => m.role === 'user').slice(-1)[0] || {}).content); if (direct) return direct; } catch (e) {}\n")
 sub("    return live ? SYSTEM_PROMPT", "    let ges = '';\n    try { ges = await gesBlock(question); } catch (e) {}\n    const base = live ? SYSTEM_PROMPT")
 sub("+ live : SYSTEM_PROMPT;\n", "+ live : SYSTEM_PROMPT;\n    return ges ? base + '\\n\\n' + ges : base;\n")
 enc = json.dumps(t, ensure_ascii=False).replace('</', '<\\u002F')
