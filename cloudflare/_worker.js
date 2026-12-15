@@ -4,7 +4,7 @@
 // Anything else is served from the files uploaded with this one (index.html).
 // Needs one binding: Workers AI, variable name AI (Settings > Bindings).
 
-const BUILD = 'v16-llama-70b';
+const BUILD = 'v17-llama-70b-sized';
 
 // Tried in order. If one fails (busy, too long, daily allowance used up), the next is tried.
 const MODELS = [
@@ -16,6 +16,7 @@ const MODELS = [
 const MAX_SYSTEM_CHARS = 100000;   // the page sends at most about 90,000 characters of site content
 const MAX_TURNS = 12;              // earlier turns are dropped
 const MAX_ANSWER_TOKENS = 700;
+const BIG_MODEL_MAX_CHARS = 80000; // Llama 3.3 70B fails on longer prompts, so those go straight to the next model
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -60,8 +61,10 @@ async function chat(request, env) {
   if (!messages.length || messages[messages.length - 1].role !== 'user') return json({ error: 'Bad request', detail: 'No question found.' }, 400);
   const all = system ? [{ role: 'system', content: system }, ...messages] : messages;
 
+  const size = all.reduce((n, m) => n + m.content.length, 0);
+  const models = size > BIG_MODEL_MAX_CHARS ? MODELS.slice(1) : MODELS;
   const errors = [];
-  for (const model of MODELS) {
+  for (const model of models) {
     try {
       const out = await env.AI.run(model, { messages: all, max_tokens: MAX_ANSWER_TOKENS, temperature: 0.3 });
       const text = answerText(out).trim();
