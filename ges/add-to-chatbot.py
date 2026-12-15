@@ -40,7 +40,7 @@ async function gesBlock(question) {
   const q = String(question || '').toLowerCase();
   if (!GES_TOPIC.test(q)) return '';
   const head = 'GRADUATE EMPLOYMENT SURVEY (Ministry of Education; fresh graduates surveyed about six months after their final exams).\n' +
-    'When you use these figures: answer straight away with the actual numbers (for example "NUS Computer Science graduates in the 2024 survey had a median gross pay of $6,500 a month, and 89.1% were employed"); name the survey and year in your sentence (e.g. "MOE Graduate Employment Survey 2024"); if several listed degrees match (for example at different universities), give each one briefly; give figures exactly as listed and never estimate, average or invent one (say so if a degree is not listed); ' +
+    'Use the latest survey year listed below unless the student names another year or asks about trends. When you use these figures: answer straight away with the actual numbers (for example "NUS Computer Science graduates in the 2024 survey had a median gross pay of $6,500 a month, and 89.1% were employed"); name the survey and year in your sentence (e.g. "MOE Graduate Employment Survey 2024"); if several listed degrees match (for example at different universities), give each one briefly; give figures exactly as listed and never estimate, average or invent one (say so if a degree is not listed); ' +
     'when comparing, or when the student asks for ideas or options (e.g. "I like biology, what can I study?"), recommend 2-4 specific degrees from the figures below that fit their interest, each with its university, median pay and employment rate, and a few words on why it fits; do not give general advice or point to other pages instead. Give ONE link only, at the end: [Graduate Employment Survey page](' + GES_PAGE + '). ' +
     'Where it helps, remind them that pay is only one thing to weigh when choosing a course.\n';
   const d = await loadGES();
@@ -65,10 +65,13 @@ async function gesBlock(question) {
     const score = words.filter(w => text.includes(w)).length;
     if (score) hits.set(key(r), Math.max(score, hits.get(key(r)) || 0));
   }
-  const top = [...hits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(e => e[0]);
+  const top = [...hits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e[0]);
   if (top.length) {
-    out += '\nDegrees matching the question, every survey year:\n';
-    out += rows.filter(r => top.includes(key(r))).sort((a, b) => a.uni.localeCompare(b.uni) || a.degree.localeCompare(b.degree) || a.year - b.year).map(line).join('\n') + '\n';
+    const now = rows.filter(r => r.year === year && top.includes(key(r)));
+    if (now.length) out += '\nDegrees matching the question, ' + year + ' survey (USE THESE FIRST; mention every one):\n' + now.map(line).join('\n') + '\n';
+    const before = rows.filter(r => r.year < year && top.includes(key(r)));
+    if (before.length) out += '\nEarlier years of matching degrees (only for questions about trends or if a degree has no ' + year + ' figures; always say the year):\n' +
+      before.sort((a, b) => a.uni.localeCompare(b.uni) || a.degree.localeCompare(b.degree) || a.year - b.year).map(line).join('\n') + '\n';
   }
   out += '\nAll degrees' + (unis.length ? ' at ' + unis.join(', ') : '') + ', ' + year + ' survey:\n';
   out += rows.filter(r => r.year === year && (!unis.length || unis.includes(r.uni))).map(line).join('\n');
