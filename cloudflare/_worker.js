@@ -4,7 +4,7 @@
 // Anything else is served from the files uploaded with this one (index.html).
 // Needs one binding: Workers AI, variable name AI (Settings > Bindings).
 
-const BUILD = 'v18-streaming';
+const BUILD = 'v19-github-deploy';
 
 // Tried in order. If one fails (busy, too long, daily allowance used up), the next is tried.
 const MODELS = [
