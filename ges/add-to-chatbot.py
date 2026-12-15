@@ -29,7 +29,7 @@ const GES_PAGE = '__PAGE__';
 const GES_SOURCE = 'https://data.gov.sg/datasets/d_3c55210de27fcccda2ed0c63fdd2b352/view';
 const GES_LOCAL = 'https://sites.google.com/vjc.edu.sg/ecgvjc/university-applications/local-universities';
 const GES_TOPIC = /(salar|\bpay\b|\bpaid\b|earn|income|wage|employ|\bjobs?\b|prospect|\bges\b|graduate employment|starting)/i;
-const GES_STOP = new Set('how much what which who does did do the and for of in at is are a an to graduates graduate grads grad earn earns earning salary salaries pay paid employment employed employability job jobs rate rates starting start average median mean after degree degrees course courses university universities uni unis with from that this they get got best highest lowest top more most than year years survey ges prospects prospect income wage wages can will would about any me my i you your is it be compare vs versus between local singapore fresh'.split(' '));
+const GES_STOP = new Set('how much what which who does did do the and for of in at is are a an to graduates graduate grads grad earn earns earning salary salaries pay paid employment employed employability job jobs rate rates starting start average median mean after degree degrees course courses university universities uni unis with from that this they get got best highest lowest top more most than year years survey ges prospects prospect income wage wages can will would about any me my i you your is it be compare vs versus between local singapore fresh like want good idea ideas interested interest study studying studies options option recommend suggest should could field fields subject subjects'.split(' '));
 const GES_UNIS = ['nus', 'ntu', 'smu', 'sit', 'sutd', 'suss'];
 let _gesPromise = null;
 function loadGES() {
@@ -40,8 +40,8 @@ async function gesBlock(question) {
   const q = String(question || '').toLowerCase();
   if (!GES_TOPIC.test(q)) return '';
   const head = 'GRADUATE EMPLOYMENT SURVEY (Ministry of Education; fresh graduates surveyed about six months after their final exams).\n' +
-    'When you use these figures: answer straight away with the actual numbers (for example "NUS Computer Science graduates in the 2024 survey had a median gross pay of $6,500 a month, and 89.1% were employed"); name the survey and year in your sentence (e.g. "MOE Graduate Employment Survey 2024"); give figures exactly as listed and never estimate, average or invent one (say so if a degree is not listed); ' +
-    'when comparing, name the specific degrees that fit the question with their figures. Give ONE link only, at the end: [Graduate Employment Survey page](' + GES_PAGE + '). ' +
+    'When you use these figures: answer straight away with the actual numbers (for example "NUS Computer Science graduates in the 2024 survey had a median gross pay of $6,500 a month, and 89.1% were employed"); name the survey and year in your sentence (e.g. "MOE Graduate Employment Survey 2024"); if several listed degrees match (for example at different universities), give each one briefly; give figures exactly as listed and never estimate, average or invent one (say so if a degree is not listed); ' +
+    'when comparing, or when the student asks for ideas or options (e.g. "I like biology, what can I study?"), recommend 2-4 specific degrees from the figures below that fit their interest, each with its university, median pay and employment rate, and a few words on why it fits; do not give general advice or point to other pages instead. Give ONE link only, at the end: [Graduate Employment Survey page](' + GES_PAGE + '). ' +
     'Where it helps, remind them that pay is only one thing to weigh when choosing a course.\n';
   const d = await loadGES();
   if (!d || !Array.isArray(d.rows)) return head + 'The survey figures could not be loaded just now, so do not quote any numbers: send the student to the Graduate Employment Survey page.';
@@ -50,7 +50,8 @@ async function gesBlock(question) {
   const asked = (q.match(/\b20\d\d\b/g) || []).map(Number).filter(y => years.includes(y));
   const year = asked.length ? asked[0] : years[0];
   const unis = GES_UNIS.filter(u => new RegExp('\\b' + u + '\\b').test(q)).map(u => u.toUpperCase());
-  const words = q.split(/[^a-z0-9]+/).filter(w => w.length > 2 && !GES_STOP.has(w) && !GES_UNIS.includes(w) && !/^20\d\d$/.test(w));
+  // match on word stems so 'biology' finds 'Biological Sciences' and 'engineer' finds 'Engineering'
+  const words = q.split(/[^a-z0-9]+/).filter(w => w.length > 2 && !GES_STOP.has(w) && !GES_UNIS.includes(w) && !/^20\d\d$/.test(w)).map(w => w.length > 6 ? w.slice(0, 6) : w.length > 4 ? w.slice(0, w.length - 1) : w);
   const v = (x, f) => x == null ? 'na' : f(x);
   const money = x => '$' + x.toLocaleString('en-SG');
   const line = r => [r.year, r.uni, r.degree, r.school || '-', v(r.emp, x => x + '%'), v(r.ft, x => x + '%'), v(r.pay, money), (r.p25 == null || r.p75 == null) ? 'na' : money(r.p25) + '-' + money(r.p75)].join(' | ');
