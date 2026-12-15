@@ -24,7 +24,8 @@ sub('Keep answers short: 2-4 sentences, then the links.', 'Keep answers short: 2
 # 3. survey figures for questions about jobs and pay
 JS = r"""
 // Graduate Employment Survey (MOE, via data.gov.sg). Data: ges/ges.json in the vjc-ecg-site GitHub repo.
-const GES_DATA_URL = 'https://raw.githubusercontent.com/rachelgonghy/vjc-ecg-site/main/ges/ges.json';
+// the site's own copy first (same place as this page, so school networks that block GitHub's raw files still get it), then GitHub
+const GES_DATA_URLS = ['https://rachelgonghy.github.io/vjc-ecg-site/ges/ges.json', 'https://raw.githubusercontent.com/rachelgonghy/vjc-ecg-site/main/ges/ges.json'];
 const GES_PAGE = '__PAGE__';
 const GES_SOURCE = 'https://data.gov.sg/datasets/d_3c55210de27fcccda2ed0c63fdd2b352/view';
 const GES_LOCAL = 'https://sites.google.com/vjc.edu.sg/ecgvjc/university-applications/local-universities';
@@ -32,8 +33,14 @@ const GES_TOPIC = /(salar|\bpay\b|\bpaid\b|earn|income|wage|employ|\bjobs?\b|pro
 const GES_STOP = new Set('how much what which who does did do the and for of in at is are a an to graduates graduate grads grad earn earns earning salary salaries pay paid employment employed employability job jobs rate rates starting start average median mean after degree degrees course courses university universities uni unis with from that this they get got best highest lowest top more most than year years survey ges prospects prospect income wage wages can will would about any me my i you your is it be compare vs versus between local singapore fresh like want good idea ideas interested interest study studying studies options option recommend suggest should could field fields subject subjects'.split(' '));
 const GES_UNIS = ['nus', 'ntu', 'smu', 'sit', 'sutd', 'suss'];
 let _gesPromise = null;
+async function fetchGES() {
+  for (const url of GES_DATA_URLS) {
+    try { const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) { const d = await r.json(); if (d && Array.isArray(d.rows)) return d; } } catch (e) {}
+  }
+  return null;
+}
 function loadGES() {
-  if (!_gesPromise) _gesPromise = fetch(GES_DATA_URL).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!_gesPromise) _gesPromise = fetchGES().then(d => { if (!d) _gesPromise = null; return d; });   // try again next question if it failed
   return _gesPromise;
 }
 async function gesBlock(question) {
@@ -61,11 +68,12 @@ async function gesBlock(question) {
   const hits = new Map();
   if (words.length) for (const r of rows) {
     if (unis.length && !unis.includes(r.uni)) continue;
-    const text = (r.degree + ' ' + r.school).toLowerCase();
-    const score = words.filter(w => text.includes(w)).length;
+    const deg = r.degree.toLowerCase(), sch = r.school.toLowerCase();
+    const score = words.reduce((n, w) => n + (deg.includes(w) ? 3 : sch.includes(w) ? 1 : 0), 0);   // the degree's own name counts most
     if (score) hits.set(key(r), Math.max(score, hits.get(key(r)) || 0));
   }
-  const top = [...hits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e[0]);
+  const best = Math.max(0, ...hits.values());
+  const top = [...hits.entries()].filter(e => e[1] >= best - 1 && e[1] >= 3).sort((a, b) => b[1] - a[1]).slice(0, 12).map(e => e[0]);
   if (top.length) {
     const now = rows.filter(r => r.year === year && top.includes(key(r)));
     if (now.length) out += '\nDegrees matching the question, ' + year + ' survey (USE THESE FIRST; mention every one):\n' + now.map(line).join('\n') + '\n';
