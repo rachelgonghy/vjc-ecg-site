@@ -4,7 +4,7 @@
 // Anything else is served from the files uploaded with this one (index.html).
 // Needs one binding: Workers AI, variable name AI (Settings > Bindings).
 
-const BUILD = 'v17-llama-70b-sized';
+const BUILD = 'v18-streaming';
 
 // Tried in order. If one fails (busy, too long, daily allowance used up), the next is tried.
 const MODELS = [
@@ -23,6 +23,7 @@ const CORS = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'content-type',
   'Access-Control-Max-Age': '86400',
+  'Access-Control-Expose-Headers': 'x-model',
 };
 
 function json(body, status = 200) {
@@ -65,6 +66,18 @@ async function chat(request, env) {
   const models = size > BIG_MODEL_MAX_CHARS ? MODELS.slice(1) : MODELS;
   const errors = [];
   for (const model of models) {
+    if (body.stream) {
+      // Send the answer word by word as it is written (the page shows it as it arrives).
+      try {
+        const stream = await env.AI.run(model, { messages: all, max_tokens: MAX_ANSWER_TOKENS, temperature: 0.3, stream: true });
+        if (stream && typeof stream.getReader === 'function') {
+          return new Response(stream, { headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-model': model, ...CORS } });
+        }
+      } catch (e) {
+        errors.push(model.split('/').pop() + ': ' + String((e && e.message) || e).slice(0, 200));
+        continue;
+      }
+    }
     try {
       const out = await env.AI.run(model, { messages: all, max_tokens: MAX_ANSWER_TOKENS, temperature: 0.3 });
       const text = answerText(out).trim();

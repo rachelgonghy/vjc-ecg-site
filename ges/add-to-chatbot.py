@@ -160,9 +160,89 @@ async function gesDirect(question) {
 
 const CHAT_ENDPOINT"""
 sub('\nconst CHAT_ENDPOINT', JS.replace('__PAGE__', PAGE))
+
 sub("  async ask(history) {\n", "  async ask(history) {\n    try { const direct = await gesDirect((history.filter(m => m.role === 'user').slice(-1)[0] || {}).content); if (direct) return direct; } catch (e) {}\n")
 sub("    return live ? SYSTEM_PROMPT", "    let ges = '';\n    try { ges = await gesBlock(question); } catch (e) {}\n    const base = live ? SYSTEM_PROMPT")
 sub("+ live : SYSTEM_PROMPT;\n", "+ live : SYSTEM_PROMPT;\n    return ges ? base + '\\n\\n' + ges : base;\n")
+
+# 5. send only the site pages that match the question (faster, cheaper, more focused answers)
+sub('const LIVE_TOTAL = 90000;', 'const LIVE_TOTAL = 40000;')
+sub('const LIVE_PER_SOURCE = 30000;', 'const LIVE_PER_SOURCE = 15000;')
+sub("if (!out) out = p.text.slice(0, LIVE_TOTAL); continue; }", "if (!out) { out = p.text.slice(0, LIVE_TOTAL); used = out.length; } continue; }")
+
+# 6. show what it is doing, then stream the answer word by word
+sub('''<sc-if value="{{ slow }}" hint-placeholder-val="{{ false }}">
+            <div style="align-self:flex-start; font-size:13px; color:var(--color-text-muted,#7A6A5E); padding:0 4px;">Still looking that up…</div>''', '''<sc-if value="{{ hasStatus }}" hint-placeholder-val="{{ false }}">
+            <div style="align-self:flex-start; max-width:85%; background:var(--color-bg,#FBF7EF); border:1px solid var(--color-border,#E7DBBE); border-radius:14px 14px 14px 4px; padding:10px 14px; font-size:13px; color:var(--color-text-muted,#7A6A5E);">
+              <div style="display:flex; align-items:center; gap:8px; font-weight:700; color:var(--color-brand-primary,#8C151B); margin-bottom:6px;"><span style="width:8px;height:8px;border-radius:50%;background:var(--color-brand-primary,#8C151B);animation:ecgPulse 1.1s infinite;"></span>ECG Assistant is working</div>
+              <sc-for list="{{ steps }}" as="st" hint-placeholder-count="2">
+                <div style="display:flex; gap:8px; line-height:1.55;">
+                  <span style="width:14px; flex:none; text-align:center;"><sc-if value="{{ st.done }}" hint-placeholder-val="{{ true }}"><span style="color:#2E7D4F; font-weight:700;">✓</span></sc-if><sc-if value="{{ st.active }}" hint-placeholder-val="{{ false }}"><span style="color:var(--color-brand-primary,#8C151B); animation:ecgPulse 1.1s infinite;">●</span></sc-if></span>
+                  <span>{{ st.text }}</span>
+                </div>
+              </sc-for>
+            </div>''')
+sub("      slow: Boolean(this.state.loading && this.state.slow),", "      slow: false,\n      hasStatus: Boolean(this.state.loading && (this.state.steps || []).length && !this.state.streamText),\n      steps: (this.state.steps || []).map(x => ({ text: x.text, done: x.done, active: !x.done })),")
+sub("      loading: this.state.loading,\n", "      loading: Boolean(this.state.loading && !this.state.streamText && !(this.state.steps || []).length),\n")
+sub("const messages = this.state.messages.map((m, i) => {", "const messages = (this.state.streamText ? [...this.state.messages, { role: 'assistant', text: this.state.streamText }] : this.state.messages).map((m, i) => {")
+sub("loading: true, slow: false }));", "loading: true, slow: false, steps: [{ text: 'Reading your question', done: false }], streamText: '' }));")
+sub("this._slowTimer = setTimeout(() => { if (this.state.loading) this.setState({ slow: true }); }, 4000);", "this._slowTimer = setTimeout(() => { if (this.state.loading && !this.state.streamText) this.setState(s => ({ steps: (s.steps || []).map((x, i, a) => i === a.length - 1 && !x.done ? { ...x, text: x.text + ' (detailed answers can take up to 20 seconds)' } : x) })); }, 14000);")
+sub("loading: false, lastFailedQuestion: null }));", "loading: false, lastFailedQuestion: null, steps: [], streamText: '' }));")
+sub("loading: false, lastFailedQuestion: q }));", "loading: false, lastFailedQuestion: q, steps: [], streamText: '' }));")
+sub("""    try { live = pickLive(await this._livePromise, question); } catch (e) {}""", """    this.step('Opening the ECG site pages');
+    try { live = pickLive(await this._livePromise, question); } catch (e) {}
+    const found = [...live.matchAll(/^### (.+?) \\(page:/gm)].map(m => m[1].replace(/ \\(.*\\)$/, '')).filter((n, i, a) => a.indexOf(n) === i).slice(0, 3);""")
+sub("""    try { ges = await gesBlock(question); } catch (e) {}""", """    try { ges = await gesBlock(question); } catch (e) {}
+    if (ges) found.unshift('Graduate Employment Survey');
+    if (found.length) this.step('Checking ' + found.join(', '));
+    this.step('Writing your answer');""")
+sub("messages: history }),\n          signal", "messages: history, stream: true }),\n          signal")
+sub("      const raw = await res.text();", """      if (res.ok && /event-stream/.test(res.headers.get('content-type') || '')) {
+        const streamed = await this.readStream(res);
+        if (streamed.trim()) return streamed;
+        throw new Error('empty answer');
+      }
+      const raw = await res.text();""")
+sub("  async send(text) {", """  step(text) {
+    this.setState(s => ({ steps: [...(s.steps || []).map(x => ({ ...x, done: true })), { text, done: false }] }));
+  }
+
+  async readStream(res) {
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '', text = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\\n')) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === '[DONE]') continue;
+        try {
+          const j = JSON.parse(data);
+          const piece = typeof j.response === 'string' ? j.response : (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || '';
+          if (piece) {
+            text += piece;
+            this.setState({ streamText: text.split(/\\n?SUGGESTIONS:/)[0] });
+            this.scrollToBottom();
+          }
+        } catch (e) {}
+      }
+    }
+    return text;
+  }
+
+  async send(text) {""")
+sub("""  let out = '', used = 0;
+  for (const { p } of scored) {""", """  let out = '', used = 0;
+  const best = scored.length ? scored[0].score : 0;
+  for (const { p, score } of scored) {
+    if (out && score < Math.max(2, best / 3)) break;""")
+
 enc = json.dumps(t, ensure_ascii=False).replace('</', '<\\u002F')
 open(out, 'w', encoding='utf-8').write(s[:m.start(2)] + enc + s[m.end(2):])
 print('wrote', out)
