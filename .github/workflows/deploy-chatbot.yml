@@ -1,0 +1,29 @@
+# Uploads the chatbot backend to the existing Cloudflare Pages project
+# (vjc-ecg-chatbot) whenever it changes on main, so nothing has to be uploaded by hand.
+# Needs one repository secret: CLOUDFLARE_API_TOKEN (Cloudflare token with "Cloudflare Pages: Edit").
+name: Deploy chatbot to Cloudflare
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cloudflare/**'
+      - 'ecg-chatbot.html'
+      - '.github/workflows/deploy-chatbot.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the latest chatbot page
+        run: cp ecg-chatbot.html cloudflare/index.html
+      - name: Upload to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 1ae7d8bca96d80509f2632274fc601e0
+          command: pages deploy cloudflare --project-name=vjc-ecg-chatbot --branch=main --commit-dirty=true
