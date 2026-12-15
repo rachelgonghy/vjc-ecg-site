@@ -6,7 +6,7 @@ knowledge base and, when a student asks about jobs or pay, gives the model the s
 ges/ges.json on GitHub, so rebuilding the survey page also updates the chatbot) with links it must cite."""
 import json, re, sys
 src, out = sys.argv[1], sys.argv[2]
-PAGE = 'https://rachelgonghy.github.io/vjc-ecg-site/graduate-employment-survey.html'
+PAGE = 'https://sites.google.com/vjc.edu.sg/ecgvjc/university-applications/local-universities'  # the survey is built into this page
 s = open(src, encoding='utf-8').read()
 m = re.search(r'(<script type="__bundler/template">)(.*?)(</script>)', s, re.S)
 t = json.loads(m.group(2))
@@ -17,7 +17,7 @@ def sub(old, new):
     t = t.replace(old, new)
 # 1. knowledge base: list the page under Local Universities
 local = '  - Local Universities: https://sites.google.com/vjc.edu.sg/ecgvjc/university-applications/local-universities\n'
-sub(local, local + '    - Graduate Employment Survey (employment rates and starting pay of fresh graduates for every degree at NUS, NTU, SMU, SIT, SUTD and SUSS, from 2013 to the latest survey; linked from the Local Universities page): ' + PAGE + '\n')
+sub(local, local.rstrip('\n') + ' (also has the Graduate Employment Survey explorer: employment rates and starting pay of fresh graduates for every degree at NUS, NTU, SMU, SIT, SUTD and SUSS, from 2013 to the latest survey)\n')
 # 2. direct, specific answers with a single link (applies to every answer)
 sub('const SYSTEM_PROMPT = `', 'const SYSTEM_PROMPT = `DIRECT ANSWERS: Answer the question in your first sentence, using the specific facts in the data (names, dates, figures, programmes, degrees) instead of telling the student to go and look at a page. When a student asks for ideas or options, name the specific ones that fit their situation (actual programmes, scholarships, degrees, opportunities or figures) with a short reason for each, not general advice. Include at most ONE link in an answer: the single most relevant page. Never send the student to several pages.\n\n')
 sub('Keep answers short: 2-4 sentences, then the links.', 'Keep answers short: 2-4 sentences, then the one link.')
@@ -41,7 +41,7 @@ async function gesBlock(question) {
   if (!GES_TOPIC.test(q)) return '';
   const head = 'GRADUATE EMPLOYMENT SURVEY (Ministry of Education; fresh graduates surveyed about six months after their final exams).\n' +
     'Use the latest survey year listed below unless the student names another year or asks about trends. When you use these figures: answer straight away with the actual numbers (for example "NUS Computer Science graduates in the 2024 survey had a median gross pay of $6,500 a month, and 89.1% were employed"); name the survey and year in your sentence (e.g. "MOE Graduate Employment Survey 2024"); if several listed degrees match (for example at different universities), give each one briefly; give figures exactly as listed and never estimate, average or invent one (say so if a degree is not listed); ' +
-    'when comparing, or when the student asks for ideas or options (e.g. "I like biology, what can I study?"), recommend 2-4 specific degrees from the figures below that fit their interest, each with its university, median pay and employment rate, and a few words on why it fits; do not give general advice or point to other pages instead. Give ONE link only, at the end: [Graduate Employment Survey page](' + GES_PAGE + '). ' +
+    'when comparing, or when the student asks for ideas or options (e.g. "I like biology, what can I study?"), recommend 2-4 specific degrees from the figures below that fit their interest, each with its university, median pay and employment rate, and a few words on why it fits; do not give general advice or point to other pages instead. Give ONE link only, at the end: [Graduate Employment Survey on Local Universities](' + GES_PAGE + '). ' +
     'Where it helps, remind them that pay is only one thing to weigh when choosing a course.\n';
   const d = await loadGES();
   if (!d || !Array.isArray(d.rows)) return head + 'The survey figures could not be loaded just now, so do not quote any numbers: send the student to the Graduate Employment Survey page.';

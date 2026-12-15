@@ -63,10 +63,10 @@ select:focus-visible,input:focus-visible,button:focus-visible,.row:focus-visible
 .range .med{position:absolute;top:2px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--m);box-shadow:0 0 0 2px #fff}
 .scale{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);font-weight:700;text-transform:none;letter-spacing:0}
 .detail{padding:6px 20px 22px;border-bottom:2.5px solid var(--ink);background:#FFFBF2}
-.detail .charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.detail .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .detail h3{font-size:1.35rem;color:var(--text);margin:12px 0 4px}
 .detail p{margin:4px 0;color:var(--text2);font-size:.92rem}
-.chart{position:relative;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:10px 12px 6px}
+.chart{min-width:0;position:relative;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:10px 12px 6px}
 .chart .t{font-weight:800;font-size:.9rem}
 .chart svg{display:block;width:100%;height:auto;overflow:visible}
 .chart text{font:600 11px Nunito,sans-serif;fill:#6E5E52}
@@ -93,6 +93,11 @@ select:focus-visible,input:focus-visible,button:focus-visible,.row:focus-visible
   input[type=search]{min-width:0;width:100%}
   .field.grow{flex:1 1 100%}
 }
+/* inside the Local Universities page: that page gives the heading, so start at the filters */
+.embed body{background:transparent}
+.embed .wrap{padding:0 8px 10px 0;max-width:none}
+.embed .eyebrow,.embed h1,.embed .lede{display:none}
+.embed .controls{margin-top:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.tile{rotate:0deg!important}}
 </style>
 </head>
@@ -157,20 +162,22 @@ const R=D.rows.map(r=>({year:r[0],uni:r[1],school:D.schools[r[2]],degree:r[3],ma
 const key=r=>r.uni+'|'+r.degree.toLowerCase().replace(/\s+/g,' ');
 const years=[...new Set(R.map(r=>r.year))].sort((a,b)=>b-a);
 const UNIS=['NUS','NTU','SMU','SIT','SUTD','SUSS'];
-const st={year:years[0],uni:'All',q:'',sort:'pay',dir:-1,open:null,limit:60};
+const LIMIT=document.documentElement.classList.contains('embed')?25:60;
+const st={year:years[0],uni:'All',q:'',sort:'pay',dir:-1,open:null,limit:LIMIT};
 const $=id=>document.getElementById(id);
 const fmt=n=>n==null?'na':'$'+n.toLocaleString('en-SG');
 const pct=n=>n==null?'na':n.toFixed(1)+'%';
+const VB='view'+'Box'; // written in two parts: the Local Universities page's template engine rewrites the whole word
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const median=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);if(!a.length)return null;const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
 
 $('year').innerHTML=years.map(y=>`<option value="${y}">${y}</option>`).join('');
 $('years').textContent=`This page has every survey from ${years[years.length-1]} to ${years[0]}.`;
 $('unis').innerHTML=['All',...UNIS].map(u=>`<button type="button" class="chip" data-u="${u}" aria-pressed="${u==='All'}">${u==='All'?'All universities':u}</button>`).join('');
-$('year').onchange=e=>{st.year=+e.target.value;st.open=null;st.limit=60;draw()};
-$('unis').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.uni=b.dataset.u;st.open=null;st.limit=60;
+$('year').onchange=e=>{st.year=+e.target.value;st.open=null;st.limit=LIMIT;draw()};
+$('unis').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.uni=b.dataset.u;st.open=null;st.limit=LIMIT;
   document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));draw()};
-$('q').oninput=e=>{st.q=e.target.value.trim().toLowerCase();st.open=null;st.limit=60;draw()};
+$('q').oninput=e=>{st.q=e.target.value.trim().toLowerCase();st.open=null;st.limit=LIMIT;draw()};
 document.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{const s=b.dataset.sort;
   if(st.sort===s)st.dir*=-1;else{st.sort=s;st.dir=s==='degree'?1:-1}draw()});
 
@@ -236,7 +243,7 @@ function chart(title,pts,f,isPct){
   let seg=[],d='';pts.forEach(p=>{if(p[1]==null){seg=[];return}d+=(seg.length?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1);seg.push(p)});
   const step=pts.length>8?2:1;
   return `<div class="chart" data-pts='${JSON.stringify(pts)}' data-pct="${isPct?1:0}"><div class="t">${title}</div>
-  <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} by survey year: ${pts.map(p=>p[0]+' '+(p[1]==null?'na':f(p[1]))).join(', ')}">
+  <svg ${VB}="0 0 ${W} ${H}" role="img" aria-label="${title} by survey year: ${pts.map(p=>p[0]+' '+(p[1]==null?'na':f(p[1]))).join(', ')}">
     ${ticks.map(t=>`<line x1="${L}" x2="${W-Rr}" y1="${Y(t)}" y2="${Y(t)}" stroke="#EFE4D0" stroke-width="1"/><text x="${L-6}" y="${Y(t)+4}" text-anchor="end">${isPct?Math.round(t)+'%':'$'+(t/1000).toFixed(1)+'k'}</text>`).join('')}
     ${pts.map((p,i)=>i%step===0||i===pts.length-1?`<text x="${X(p[0])}" y="${H-6}" text-anchor="middle">${p[0]}</text>`:'').join('')}
     <path d="${d}" fill="none" stroke="#8C151B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
@@ -260,6 +267,9 @@ function wireCharts(){
   });
 }
 draw();
+// when built into another page, grow the frame to fit so there is no inner scrollbar
+if(window.frameElement){const fit=()=>{window.frameElement.style.height=Math.ceil(document.documentElement.scrollHeight)+'px'};
+  new ResizeObserver(fit).observe(document.body);fit();document.fonts&&document.fonts.ready.then(fit)}
 </script>
 </body>
 </html>

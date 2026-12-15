@@ -56,7 +56,7 @@ Upload the new file with the **same name** and commit. It replaces the old one, 
 GitHub Pages can only host pages, not the chatbot's backend (`_worker.js`). Keep the chatbot on Cloudflare (vjc-ecg-chatbot.pages.dev). The `ecg-chatbot.html` page here still sends questions to the Cloudflare backend.
 
 ## Graduate Employment Survey page
-`graduate-employment-survey.html` is built from MOE's survey data on data.gov.sg (`ges/ges.csv`).
+The survey explorer is built into `local-universities.html` (its Graduate Employment Survey section) and is also a page of its own, `graduate-employment-survey.html`. Both are built from MOE's survey data on data.gov.sg (`ges/ges.csv`).
 When a new year's survey comes out, download the CSV again from
 https://data.gov.sg/datasets/d_3c55210de27fcccda2ed0c63fdd2b352/view, save it over `ges/ges.csv`,
-then run `python3 ges/build.py` from the repo root (or `python3 ges/build.py --download` to fetch it automatically).
+then run `python3 ges/build.py` from the repo root, which updates both pages and the chatbot's data (`ges/ges.json`) (or `python3 ges/build.py --download` to fetch it automatically).

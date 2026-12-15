@@ -5,7 +5,7 @@ Each year, when MOE adds the new survey:
      and save it over ges/ges.csv   (or run with --download to fetch it)
   2. From the repo root run:  python3 ges/build.py
 The page template is ges/template.html; ges/ges.json is the same data for the ECG Chatbot; the data goes in where it says /*GES_DATA*/."""
-import csv, json, re, sys, urllib.request
+import csv, html, json, re, sys, urllib.request
 DS = 'd_3c55210de27fcccda2ed0c63fdd2b352'
 if '--download' in sys.argv:
     r = json.load(urllib.request.urlopen(f'https://api-open.data.gov.sg/v1/public/api/datasets/{DS}/poll-download'))
@@ -33,3 +33,26 @@ open('ges/ges.json', 'w', encoding='utf-8').write(data)   # read by the ECG Chat
 t = open('ges/template.html', encoding='utf-8').read()
 open('graduate-employment-survey.html', 'w', encoding='utf-8').write(t.replace('/*GES_DATA*/', data.replace('</', '<\\/')))
 print('built graduate-employment-survey.html:', len(out), 'rows,', min(o[0] for o in out), '-', max(o[0] for o in out))
+
+# Build the survey into the Local Universities page (between GES-EMBED markers, so running this again updates it)
+page = open('graduate-employment-survey.html', encoding='utf-8').read().replace('<html lang="en">', '<html lang="en" class="embed">', 1)
+section = ('<!--GES-EMBED--><section aria-labelledby="ges-h" style="display:flex;flex-direction:column;gap:12px;margin-top:8px">'
+  '<div style="display:flex;flex-direction:column;gap:6px">'
+  '<h2 id="ges-h" style="font-family:\'Source Serif 4\',Georgia,serif;font-size:1.375rem;font-weight:700;margin:0;color:#241A15">Graduate Employment Survey</h2>'
+  '<p style="font-family:\'Work Sans\',sans-serif;font-size:15px;line-height:1.55;color:#4A3A31;margin:0">How did fresh graduates of each degree at NUS, NTU, SMU, SIT, SUTD and SUSS do? '
+  'See how many found jobs and what they were paid about six months after graduating. Tap a degree to see how it has changed over the years.</p></div>'
+  '<iframe title="Graduate Employment Survey explorer" srcdoc="' + html.escape(page, quote=True) + '" '
+  'style="width:100%;height:1600px;border:0;display:block;background:transparent"></iframe></section><!--/GES-EMBED-->')
+LU = 'local-universities.html'
+s2 = open(LU, encoding='utf-8').read()
+m = re.search(r'(<script type="__bundler/template">)(.*?)(</script>)', s2, re.S)
+t = json.loads(m.group(2))
+if '<!--GES-EMBED-->' in t:
+    t = re.sub(r'<!--GES-EMBED-->.*?<!--/GES-EMBED-->', lambda _: section, t, flags=re.S)
+else:  # first run: put it where the course sharings section ends
+    end = '</section>\n\n    <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;padding:20px 22px;margin:8px 0 24px;background:#FBEACB'
+    assert t.count(end) == 1, 'could not find the place for the survey in ' + LU
+    t = t.replace(end, '</section>\n\n    ' + section + '\n\n    ' + end[len('</section>\n\n    '):], 1)
+enc = json.dumps(t, ensure_ascii=False).replace('</', '<\\u002F')
+open(LU, 'w', encoding='utf-8').write(s2[:m.start(2)] + enc + s2[m.end(2):])
+print('built the survey into', LU)
