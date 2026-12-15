@@ -4,7 +4,7 @@ Each year, when MOE adds the new survey:
   1. Download the CSV from https://data.gov.sg/datasets/d_3c55210de27fcccda2ed0c63fdd2b352/view
      and save it over ges/ges.csv   (or run with --download to fetch it)
   2. From the repo root run:  python3 ges/build.py
-The page template is ges/template.html; the data goes in where it says /*GES_DATA*/."""
+The page template is ges/template.html; ges/ges.json is the same data for the ECG Chatbot; the data goes in where it says /*GES_DATA*/."""
 import csv, json, re, sys, urllib.request
 DS = 'd_3c55210de27fcccda2ed0c63fdd2b352'
 if '--download' in sys.argv:
@@ -29,6 +29,7 @@ for r in rows:
     out.append([int(r['year']), SHORT.get(r['university'].strip(), r['university'].strip()), schools.index(s),
                 re.sub(r'\s*[\*\^#]+$', '', deg), 1 if mark else 0] + [num(r[k]) for k in NUM])
 data = json.dumps({'schools': schools, 'unis': SHORT, 'rows': out}, ensure_ascii=False, separators=(',', ':'))
+open('ges/ges.json', 'w', encoding='utf-8').write(data)   # read by the ECG Chatbot
 t = open('ges/template.html', encoding='utf-8').read()
 open('graduate-employment-survey.html', 'w', encoding='utf-8').write(t.replace('/*GES_DATA*/', data.replace('</', '<\\/')))
 print('built graduate-employment-survey.html:', len(out), 'rows,', min(o[0] for o in out), '-', max(o[0] for o in out))
