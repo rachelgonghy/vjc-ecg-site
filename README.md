@@ -23,6 +23,7 @@ Upload the new file with the **same name** and commit. It replaces the old one, 
 | Events & Programmes | events-and-programmes.html | https://YOUR-USERNAME.github.io/vjc-ecg/events-and-programmes.html |
 | External Links | external-links.html | https://YOUR-USERNAME.github.io/vjc-ecg/external-links.html |
 | Get Started Here | get-started-here.html | https://YOUR-USERNAME.github.io/vjc-ecg/get-started-here.html |
+| Graduate Employment Survey | graduate-employment-survey.html | https://YOUR-USERNAME.github.io/vjc-ecg/graduate-employment-survey.html |
 | H2 Degree Mapping Advisor | h2-degree-mapping-advisor.html | https://YOUR-USERNAME.github.io/vjc-ecg/h2-degree-mapping-advisor.html |
 | H2 Subject Eligibility Advisor | h2-subject-eligibility-advisor.html | https://YOUR-USERNAME.github.io/vjc-ecg/h2-subject-eligibility-advisor.html |
 | Home | home.html | https://YOUR-USERNAME.github.io/vjc-ecg/home.html |
@@ -53,3 +54,9 @@ Upload the new file with the **same name** and commit. It replaces the old one, 
 
 ## The ECG Chatbot
 GitHub Pages can only host pages, not the chatbot's backend (`_worker.js`). Keep the chatbot on Cloudflare (vjc-ecg-chatbot.pages.dev). The `ecg-chatbot.html` page here still sends questions to the Cloudflare backend.
+
+## Graduate Employment Survey page
+`graduate-employment-survey.html` is built from MOE's survey data on data.gov.sg (`ges/ges.csv`).
+When a new year's survey comes out, download the CSV again from
+https://data.gov.sg/datasets/d_3c55210de27fcccda2ed0c63fdd2b352/view, save it over `ges/ges.csv`,
+then run `python3 ges/build.py` from the repo root (or `python3 ges/build.py --download` to fetch it automatically).
