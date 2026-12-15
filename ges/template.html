@@ -41,7 +41,9 @@ select:focus-visible,input:focus-visible,button:focus-visible,.row:focus-visible
 .tile .v{font-family:Gaegu,cursive;font-size:2.4rem;line-height:1.1;color:var(--m);-webkit-text-stroke:.03em currentColor}
 .tile .s{font-size:.92rem;color:var(--text2)}
 /* table */
-.tablecard{margin-top:22px;overflow:hidden}
+.listbar{display:flex;justify-content:flex-end;margin-top:22px}
+.tablecard{margin-top:12px;overflow:hidden}
+.tablecard[hidden]{display:none}
 .thead,.row{display:grid;grid-template-columns:minmax(0,2.3fr) 92px 92px 110px minmax(150px,1.3fr);gap:14px;align-items:center;padding:12px 20px}
 .thead{background:var(--g-soft);border-bottom:2.5px solid var(--ink);font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text2)}
 .thead button{all:unset;cursor:pointer;display:inline-flex;gap:4px;align-items:center}
@@ -119,7 +121,8 @@ select:focus-visible,input:focus-visible,button:focus-visible,.row:focus-visible
     <div class="card tile"><div class="k">Typical employment rate</div><div class="v" id="t-emp">–</div><div class="s">the middle value of these degrees' overall employment rates</div></div>
   </section>
 
-  <section class="card tablecard" aria-label="Results by degree">
+  <div class="listbar"><button type="button" class="chip" id="toggle" aria-expanded="true" aria-controls="list">Hide list of degrees</button></div>
+  <section class="card tablecard" id="list" aria-label="Results by degree">
     <div class="thead" role="row">
       <div><button data-sort="degree">Degree</button></div>
       <div class="num"><button data-sort="emp" title="Graduates working in any job, out of those in the labour force">Employed</button></div>
@@ -139,7 +142,7 @@ select:focus-visible,input:focus-visible,button:focus-visible,.row:focus-visible
         <li><b>Median pay</b>: gross monthly pay of full-time permanent graduates (basic pay plus fixed allowances, before CPF). Half earned more, half less.</li>
         <li><b>Pay range</b>: the bar runs from the 25th to the 75th percentile, so the middle half of graduates earned within it. The dark line is the median.</li>
         <li><b>na</b>: no figures for that year, usually because too few graduates answered.</li>
-        <li><b>*</b>: the degree has a footnote in MOE's data (for example a new or changed programme, or a small group). Check the source for details.</li>
+        <li>*The degree has a footnote in MOE's data (for example a new or changed programme, or a small group). Check the source for details.</li>
       </ul>
     </div>
     <div class="tip-box">
@@ -153,7 +156,7 @@ select:focus-visible,input:focus-visible,button:focus-visible,.row:focus-visible
     </div>
   </div>
 
-  <p class="src">Source: Ministry of Education, Graduate Employment Survey – NTU, NUS, SIT, SMU, SUSS &amp; SUTD, on <a href="https://data.gov.sg/datasets/d_3c55210de27fcccda2ed0c63fdd2b352/view" target="_blank" rel="noopener">data.gov.sg ↗</a>. Figures cover fresh graduates surveyed about six months after their final exams. <span id="years"></span></p>
+  <p class="src">Source: Ministry of Education, Graduate Employment Survey – NTU, NUS, SIT, SMU, SUSS &amp; SUTD, on <a href="https://data.gov.sg/datasets/d_3c55210de27fcccda2ed0c63fdd2b352/view" target="_blank" rel="noopener">data.gov.sg ↗</a>; the 2025 survey is from MOE's <a href="https://www.moe.gov.sg/api/media/b26f8eed-8a89-47e3-b82f-c2c239786342/Joint-Web-Publication-GES-2025.pdf" target="_blank" rel="noopener">GES 2025 reports ↗</a> (from 2025, "Employed" is MOE's "currently employed" rate). Figures cover fresh graduates surveyed about six months after their final exams. <span id="years"></span></p>
 </main>
 <script>
 const D=/*GES_DATA*/;
@@ -174,6 +177,8 @@ const median=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);if(!a.length)return nul
 $('year').innerHTML=years.map(y=>`<option value="${y}">${y}</option>`).join('');
 $('years').textContent=`This page has every survey from ${years[years.length-1]} to ${years[0]}.`;
 $('unis').innerHTML=['All',...UNIS].map(u=>`<button type="button" class="chip" data-u="${u}" aria-pressed="${u==='All'}">${u==='All'?'All universities':u}</button>`).join('');
+$('toggle').onclick=e=>{const show=$('list').hidden;$('list').hidden=!show;e.target.setAttribute('aria-expanded',show);
+  e.target.textContent=show?'Hide list of degrees':'Show list of degrees'};
 $('year').onchange=e=>{st.year=+e.target.value;st.open=null;st.limit=LIMIT;draw()};
 $('unis').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;st.uni=b.dataset.u;st.open=null;st.limit=LIMIT;
   document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b));draw()};
@@ -268,7 +273,7 @@ function wireCharts(){
 }
 draw();
 // when built into another page, grow the frame to fit so there is no inner scrollbar
-if(window.frameElement){const fit=()=>{window.frameElement.style.height=Math.ceil(document.documentElement.scrollHeight)+'px'};
+if(window.frameElement){const fit=()=>{window.frameElement.style.height=Math.ceil(document.body.getBoundingClientRect().height)+'px'};
   new ResizeObserver(fit).observe(document.body);fit();document.fonts&&document.fonts.ready.then(fit)}
 </script>
 </body>

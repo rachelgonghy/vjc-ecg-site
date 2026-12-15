@@ -60,3 +60,17 @@ The survey explorer is built into `local-universities.html` (its Graduate Employ
 When a new year's survey comes out, download the CSV again from
 https://data.gov.sg/datasets/d_3c55210de27fcccda2ed0c63fdd2b352/view, save it over `ges/ges.csv`,
 then run `python3 ges/build.py` from the repo root, which updates both pages and the chatbot's data (`ges/ges.json`) (or `python3 ges/build.py --download` to fetch it automatically).
+
+If MOE has published a new survey but data.gov.sg has not added it yet, download MOE's six per-university
+GES PDFs (moe.gov.sg) and run `python3 ges/add-moe-pdfs.py YEAR NUS.pdf NTU.pdf SMU.pdf SIT.pdf SUSS.pdf SUTD.pdf`
+(needs `pip install pdfplumber`), then `python3 ges/build.py`. The 2025 survey was added this way, from:
+- NUS: https://www.moe.gov.sg/api/media/a43cdd0b-4f2d-44f8-a98c-7ff48a7670ac/Web-Publication-NUS-GES-2025.pdf
+- NTU: https://www.moe.gov.sg/media/files/post-secondary/ges-2025/Web%20Publication%20NTU%20GES%202025.pdf
+- SMU: https://www.moe.gov.sg/media/files/post-secondary/ges-2025/093fcc3f-cb3d-4426-abaa-830d4d4f00d1.pdf
+- SIT: https://www.moe.gov.sg/api/media/5dc43fac-54f5-4626-99c8-b0963b0b5f8d/Web-Publication-SIT-GES-2025.pdf
+- SUSS: https://www.moe.gov.sg/api/media/40ff47c3-10de-4f5d-aea9-e555114ae38a/Web-Publication-SUSS-GES-2025.pdf
+- SUTD: https://www.moe.gov.sg/api/media/fec4d7e8-482c-40b1-950d-8936d9a49bc0/Web-Publication-SUTD-GES-2025.pdf
+From 2025 MOE reports "secured employment" and "currently employed" separately; "currently employed" has the same
+definition as the earlier overall employment rate, so that is what the page shows as "Employed".
+`--download` keeps any year that data.gov.sg does not have yet.
+

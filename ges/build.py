@@ -9,7 +9,14 @@ import csv, html, json, re, sys, urllib.request
 DS = 'd_3c55210de27fcccda2ed0c63fdd2b352'
 if '--download' in sys.argv:
     r = json.load(urllib.request.urlopen(f'https://api-open.data.gov.sg/v1/public/api/datasets/{DS}/poll-download'))
+    old = list(csv.reader(open('ges/ges.csv', encoding='utf-8-sig')))
     urllib.request.urlretrieve(r['data']['url'], 'ges/ges.csv')
+    new = list(csv.reader(open('ges/ges.csv', encoding='utf-8-sig')))
+    have = {row[0] for row in new[1:]}
+    keep = [row for row in old[1:] if row[0] not in have]   # years added from MOE's PDFs that data.gov.sg does not have yet
+    if keep:
+        csv.writer(open('ges/ges.csv', 'a', encoding='utf-8', newline=''), lineterminator='\n').writerows(keep)
+        print('kept', len(keep), 'rows for', sorted({row[0] for row in keep}), 'that data.gov.sg does not have yet')
 rows = list(csv.DictReader(open('ges/ges.csv', encoding='utf-8-sig')))
 SHORT = {'National University of Singapore': 'NUS', 'Nanyang Technological University': 'NTU',
          'Singapore Management University': 'SMU', 'Singapore Institute of Technology': 'SIT',
