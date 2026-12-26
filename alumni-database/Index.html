@@ -259,7 +259,7 @@ let people = [], shown = [];
 const picked = Object.fromEntries([...FILTERS.map(f => f[0]),'batch'].map(k => [k,new Map()])); // field -> Map(key -> label)
 
 /* ---------- Reading the sheet ---------- */
-// Asks Code.gs for the rows. Code.gs checks the visitor's account before sending anything.
+// Asks Code.gs for the rows. Code.gs checks that the visitor is on the staff list before sending anything.
 const fetchRows = () => new Promise((ok,fail) => google.script.run.withSuccessHandler(ok).withFailureHandler(fail).getAlumni());
 const clean = v => { v=(v||'').replace(/\r/g,'').trim(); return /^[-–—]+$/.test(v) ? '' : v; }; // "-" means blank
 function toPeople(rows){
@@ -291,7 +291,8 @@ async function load(){
   }catch(e){
     console.error(e);
     const msg={
-      'no-access':['This account can’t open the alumni database','Sign in with your VJC staff account, then try again. If you are signed in to more than one Google account, use a browser profile with only your VJC account.'],
+      'no-access':['This account can’t open the alumni database','Only approved VJC staff can open it. If you should have access, ask the ECG team to add your email. If you are signed in to more than one Google account, use a browser profile with only your VJC account.'],
+      'no-list':['The staff access list was not found','Add a tab named “Access” to the Google Sheet, with one approved staff email per row in column A.'],
       'no-tab':['The alumni tab was not found','The tab in the Google Sheet may have been renamed. Its name must match SHEET_NAME in Code.gs.'],
       columns:['No alumni found in the sheet','Check that the first row still has the column headings, including “Name”.']
     }[e.message]||['The alumni sheet did not load','Check your connection and try again.'];
