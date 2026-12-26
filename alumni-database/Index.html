@@ -197,12 +197,6 @@ h1{font-size:30px;line-height:1.1;font-weight:650;letter-spacing:-.02em;margin:0
 <footer class="wrap"><div class="foot">Confidential. For authorised VJC staff only.</div></footer>
 
 <script>
-// ============================================================
-// PASTE YOUR SHEET'S CSV LINK BETWEEN THE QUOTES BELOW
-// Do not save this file to a public place (such as GitHub) with the link filled in.
-const SHEET_URL = '';
-// ============================================================
-
 // Sheet columns. The first name in each list is the heading in the sheet; the others are accepted alternatives.
 // many: the cell can hold several values, separated by semicolons (or commas too, where commas is set).
 const FIELDS = {
@@ -254,23 +248,8 @@ let people = [], shown = [];
 const picked = Object.fromEntries([...FILTERS.map(f => f[0]),'batch'].map(k => [k,new Map()])); // field -> Map(key -> label)
 
 /* ---------- Reading the sheet ---------- */
-function parseCSV(text){
-  const rows=[]; let row=[], cell='', quoted=false;
-  text = text.replace(/^\uFEFF/,'');
-  for(let i=0;i<text.length;i++){
-    const c=text[i];
-    if(quoted){
-      if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else quoted=false; }
-      else cell+=c;
-    }
-    else if(c==='"') quoted=true;
-    else if(c===','){ row.push(cell); cell=''; }
-    else if(c==='\n'){ row.push(cell); rows.push(row); row=[]; cell=''; }
-    else if(c!=='\r') cell+=c;
-  }
-  if(cell||row.length){ row.push(cell); rows.push(row); }
-  return rows;
-}
+// Asks Code.gs for the rows. Code.gs checks the visitor's account before sending anything.
+const fetchRows = () => new Promise((ok,fail) => google.script.run.withSuccessHandler(ok).withFailureHandler(fail).getAlumni());
 const clean = v => { v=(v||'').replace(/\r/g,'').trim(); return /^[-–—]+$/.test(v) ? '' : v; }; // "-" means blank
 function toPeople(rows){
   const heads=(rows.shift()||[]).map(h => h.trim().toLowerCase());
@@ -293,20 +272,18 @@ function toPeople(rows){
 async function load(){
   $('results').innerHTML='<div class="state"><p>Loading alumni…</p></div>';
   try{
-    if(!SHEET_URL) throw new Error('setup');
-    const res=await fetch(SHEET_URL);
-    if(!res.ok) throw new Error('access');
-    const text=await res.text();
-    if(/^\s*<(!doctype|html)/i.test(text)) throw new Error('access');
-    people=toPeople(parseCSV(text));
+    const res=await fetchRows();
+    if(res.error) throw new Error(res.error);
+    people=toPeople(res.rows);
     if(!people.length) throw new Error('columns');
     build(); update();
   }catch(e){
     console.error(e);
     const msg={
-      setup:['The sheet is not linked yet','Paste the sheet’s CSV link into SHEET_URL in this page’s code.'],
+      'no-access':['This account can’t open the alumni database','Sign in with your VJC staff account, then try again. If you are signed in to more than one Google account, use a browser profile with only your VJC account.'],
+      'no-tab':['The alumni tab was not found','The tab in the Google Sheet may have been renamed. Its name must match SHEET_NAME in Code.gs.'],
       columns:['No alumni found in the sheet','Check that the first row still has the column headings, including “Name”.']
-    }[e.message]||['The alumni sheet did not load','Check your connection and try again. If it still fails, check that the sheet is still shared and published.'];
+    }[e.message]||['The alumni sheet did not load','Check your connection and try again.'];
     $('results').innerHTML=`<div class="state" role="alert"><h2>${msg[0]}</h2><p>${msg[1]}</p><button class="btn main" type="button" data-do="reload">Try again</button></div>`;
   }
 }
